@@ -42,6 +42,8 @@ kins, genhexkins, genserkins, maxkins, pentakins, pumakins, rotatekins, scarakin
 
 *loadrt xyzbc-trt-kins*
 
+*loadrt cyclokins*
+
 *loadrt 5axiskins*
 
 == DESCRIPTION
@@ -393,6 +395,53 @@ switchkins documentation for more info)
 and trivkins kinematic types. The joint mapping can be altered with the
 coordinates parameter in the same way as supported by trivkins. (See
 switchkins documentation for more info)
+
+=== cyclokins - mill with up to two head and two table rotaries
+
+XYZ plus A, B and/or C -- one module for the common 4 and 5 axis
+layouts: a head with one or two rotaries (fork head, swivel head, head
+with the tilt axis offset from the spindle, 45 degree nutating head), a
+table with one or two rotaries (rotary table, tilting table, nutating
+table) or a head rotary together with a table rotary. Switchable between
+the tool center point kinematics (type 0) and identity (type 1); type 2
+is userkins. With the module string parameter *sparm=identityfirst*
+types 0 and 1 are swapped, so the machine starts in identity. The joint
+mapping is set with the coordinates parameter as for trivkins; XYZ are
+required.
+
+Each rotary is given as a line: a direction (at angle 0) and a point
+on it, and the letter it is driven by. A positive angle turns right
+handed about the direction. Head points are relative to the spindle
+nose at joint 0 and move with the Z joint; table points are machine
+coordinates at joint 0 and move with X and Y. The inner rotary of a
+chain is carried by the outer one. With L the tool length, the tool tip
+relative to the joint position is h = H(0,0,-L) and a work point p is at
+T(p) in the machine, so joints = T(pose - (0,0,L)) - h.
+
+The work frame is the table chain and the tool frame the head chain, so
+G68.2 and the G53.x orientation codes work with any of these layouts.
+
+*cyclokins.head1-axis*, *cyclokins.head2-axis*, *cyclokins.table1-axis*, *cyclokins.table2-axis*::
+  The coordinate driving the rotary: 0 not present (default), 1 A, 2 B,
+  3 C. head1 is carried by the Z slide, head2 by head1 and carries the
+  spindle; table1 is carried by the X/Y table, table2 by table1 and
+  carries the work.
+
+*cyclokins.<chain>-vx*, *-vy*, *-vz*::
+  Direction of the rotary axis at angle 0, need not be a unit vector.
+  Default 0, 0, 1.
+
+*cyclokins.<chain>-px*, *-py*, *-pz*::
+  A point on the rotary axis. Default 0, 0, 0.
+
+*cyclokins.tool-length*::
+  Tool length. Motion hands the module the offset in effect (G43, G49).
+
+Examples: a fork head C/B as 5axiskins with pivot length 150 is head1
+C with v = (0,0,1) and head2 B with v = (0,-1,0), both through
+(0,0,150). A 45 degree nutating head is head1 with v = (0,0.7071,0.7071).
+A tilting table A over a rotary table C, both through (0,0,-200), is
+table1 A with v = (1,0,0) and table2 C with v = (0,0,1).
 
 === 5axiskins - 5 Axis bridge mill
 

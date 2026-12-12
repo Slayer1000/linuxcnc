@@ -66,6 +66,28 @@ run "maxkins" "setp maxkins.pivot-length 100
 setp maxkins.conventional-directions 1" \
     "joints=9 r1=4 r2=5 quill=8"
 
+# a fork head C over B, laid out as 5axiskins with a pivot of 150
+run "cyclokins coordinates=XYZBC" "setp cyclokins.head1-axis 3
+setp cyclokins.head1-pz 150
+setp cyclokins.head2-axis 2
+setp cyclokins.head2-vy -1
+setp cyclokins.head2-vz 0
+setp cyclokins.head2-pz 150
+setp cyclokins.tool-length 30" \
+    "joints=5 carries_tool=1 r1=3 r2=4 spin=4"
+
+# a 45 degree nutating head B and a rotary table C off the machine origin
+run "cyclokins coordinates=XYZBC" "setp cyclokins.head1-axis 2
+setp cyclokins.head1-vy 0.70710678
+setp cyclokins.head1-vz 0.70710678
+setp cyclokins.head1-pz 150
+setp cyclokins.table1-axis 3
+setp cyclokins.table1-px 5
+setp cyclokins.table1-py -3
+setp cyclokins.table1-pz -300
+setp cyclokins.tool-length 30" \
+    "joints=5 r1=3 r2=4"
+
 run "5axiskins coordinates=XYZBCW" "setp 5axiskins.pivot-length 250" \
     "joints=6 carries_tool=1 r1=3 r2=4 spin=4 quill=5"
 
