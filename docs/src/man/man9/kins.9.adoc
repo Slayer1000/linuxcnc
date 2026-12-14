@@ -437,6 +437,12 @@ G68.2 and the G53.x orientation codes work with any of these layouts.
 *cyclokins.tool-length*::
   Tool length. Motion hands the module the offset in effect (G43, G49).
 
+*cyclokins.tool-dx*, *-dy*, *-dz*::
+  Tool direction from tip to holder with every head rotary at 0.
+  Default 0, 0, 1. The tool length and the tool frame follow it, e.g.
+  1, 0, 0 for the milling head of a mill-turn lathe with the spindle
+  axis along Z.
+
 Examples: a fork head C/B as 5axiskins with pivot length 150 is head1
 C with v = (0,0,1) and head2 B with v = (0,-1,0), both through
 (0,0,150). A 45 degree nutating head is head1 with v = (0,0.7071,0.7071).

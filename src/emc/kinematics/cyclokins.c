@@ -19,8 +19,13 @@
 *   Right handed rotation about v; a chain's inner axis turns with the
 *   outer one.
 *
+*   Tool direction d = tool-dx/dy/dz (tip to holder with every head rotary
+*   at 0, default 0,0,1).  Set it for a tool that does not point along Z
+*   at zero, e.g. d = 1,0,0 for the milling head of a mill-turn lathe or
+*   d = 0,1,0 for a horizontal spindle.
+*
 *   Geometry (L = tool-length, the tool offset in effect):
-*     head:  h = H(0, 0, -L)   tool tip relative to the joint position
+*     head:  h = H(-L d)       tool tip relative to the joint position
 *     table: m = T(p)          work point p -> machine
 *     inverse: joints = T(pose - (0,0,L)) - h
 *     forward: pose   = T^-1(joints + h) + (0,0,L)
@@ -56,8 +61,11 @@
 static const kins_param_desc cyclo_params[] = {
     { "tool-length", KINS_PARAM_REAL, KINS_IN, 1, {.r=0.0} },
     CHAIN("head1"), CHAIN("head2"), CHAIN("table1"), CHAIN("table2"),
+    { "tool-dx", KINS_PARAM_REAL, KINS_IN, 0, {.r=0.0} },
+    { "tool-dy", KINS_PARAM_REAL, KINS_IN, 0, {.r=0.0} },
+    { "tool-dz", KINS_PARAM_REAL, KINS_IN, 0, {.r=1.0} },
 };
-enum { P_TOOL = 0, P_HEAD1 = 1, P_HEAD2 = 8, P_TABLE1 = 15, P_TABLE2 = 22, P_CHAIN = 7 };
+enum { P_TOOL = 0, P_HEAD1 = 1, P_HEAD2 = 8, P_TABLE1 = 15, P_TABLE2 = 22, P_TOOLD = 29, P_CHAIN = 7 };
 
 #define JX (p->joint_of_axis[0])
 #define JY (p->joint_of_axis[1])
@@ -114,7 +122,7 @@ static void rax_apply(const rax *r, double v[3], int point, int inv)
     for (i = 0; i < 3; i++) { v[i] = point ? o[i] + r->c[i] : o[i]; }
 }
 
-typedef struct { rax h1, h2, t1, t2; double L; } chains;
+typedef struct { rax h1, h2, t1, t2; double L; double d[3]; } chains;
 
 static void chains_set(const kins_params *p, const double abc[3], chains *k)
 {
@@ -123,12 +131,21 @@ static void chains_set(const kins_params *p, const double abc[3], chains *k)
     rax_set(p, P_TABLE1, abc, &k->t1);
     rax_set(p, P_TABLE2, abc, &k->t2);
     k->L = p->tool.tran.z;
+    {
+        const double *g = &p->geometry[P_TOOLD];
+        double n = sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]);
+        if (n < 1e-12) {
+            k->d[0] = 0; k->d[1] = 0; k->d[2] = 1;
+        } else {
+            k->d[0] = g[0] / n; k->d[1] = g[1] / n; k->d[2] = g[2] / n;
+        }
+    }
 }
 
 /* Tool tip relative to the spindle nose at joint 0, inner rotary first. */
 static void head_offset(const chains *k, double h[3])
 {
-    h[0] = 0; h[1] = 0; h[2] = -k->L;
+    h[0] = -k->L * k->d[0]; h[1] = -k->L * k->d[1]; h[2] = -k->L * k->d[2];
     rax_apply(&k->h2, h, 1, 0);
     rax_apply(&k->h1, h, 1, 0);
 }
@@ -205,11 +222,35 @@ static int cyclo_inverse(const kins_params *p, kins_scratch *s,
     return kinsPoseToMappedJoints(p, &P, joints);
 }
 
+/* Rotation that takes Z to the tool direction d (columns ex, ey, ez). */
+static void tool_base(const chains *k, double ex[3], double ey[3], double ez[3])
+{
+    double x = -k->d[1], y = k->d[0];          /* axis z x d (no z part) */
+    double s = sqrt(x * x + y * y), c = k->d[2], C, ang;
+    double M[3][3];
+    int i;
+
+    if (s < 1e-12) {
+        ex[0] = 1; ex[1] = 0; ex[2] = 0;
+        ey[0] = 0; ey[1] = (c > 0) ? 1 : -1; ey[2] = 0;
+        ez[0] = 0; ez[1] = 0; ez[2] = (c > 0) ? 1 : -1;
+        return;
+    }
+    x /= s; y /= s;
+    ang = atan2(s, c);
+    c = cos(ang); s = sin(ang); C = 1.0 - c;
+    M[0][0] = c + x * x * C; M[0][1] = x * y * C;     M[0][2] = y * s;
+    M[1][0] = y * x * C;     M[1][1] = c + y * y * C; M[1][2] = -x * s;
+    M[2][0] = -y * s;        M[2][1] = x * s;         M[2][2] = c;
+    for (i = 0; i < 3; i++) { ex[i] = M[i][0]; ey[i] = M[i][1]; ez[i] = M[i][2]; }
+}
+
 /* Columns of a rotation from the images of the unit vectors. */
 static void frame_from(const chains *k, int table, PmRotationMatrix *rot)
 {
     double ex[3] = {1, 0, 0}, ey[3] = {0, 1, 0}, ez[3] = {0, 0, 1};
 
+    if (!table) { tool_base(k, ex, ey, ez); }
     if (table) {
         table_fwd(k, ex, 0); table_fwd(k, ey, 0); table_fwd(k, ez, 0);
     } else {
